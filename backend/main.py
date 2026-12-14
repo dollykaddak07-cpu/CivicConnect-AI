@@ -637,10 +637,14 @@ def advanced_insights():
 def heatmap():
     rows=complaints(); return [{'id':r['id'],'title':r['title'],'category':r['category'],'priority':r['priority'],'status':r['status'],'latitude':r['latitude'],'longitude':r['longitude'],'location':r['location']} for r in rows if r.get('latitude') is not None and r.get('longitude') is not None]
 
+FRONTEND_DIR = os.path.join(ROOT, 'fronted')
+JS_DIR = os.path.join(FRONTEND_DIR, 'js') if os.path.isdir(os.path.join(FRONTEND_DIR, 'js')) else os.path.join(ROOT, 'js')
+CSS_DIR = os.path.join(FRONTEND_DIR, 'css') if os.path.isdir(os.path.join(FRONTEND_DIR, 'css')) else os.path.join(ROOT, 'css')
+
 app.mount('/uploads', StaticFiles(directory=UPLOAD_ROOT), name='uploads')
-app.mount('/app', StaticFiles(directory=os.path.join(ROOT, 'fronted'), html=True), name='frontend')
-app.mount('/js', StaticFiles(directory=os.path.join(ROOT, 'js')), name='javascript')
-app.mount('/css', StaticFiles(directory=os.path.join(ROOT, 'css')), name='stylesheets')
+app.mount('/app', StaticFiles(directory=FRONTEND_DIR, html=True), name='frontend')
+app.mount('/js', StaticFiles(directory=JS_DIR), name='javascript')
+app.mount('/css', StaticFiles(directory=CSS_DIR), name='stylesheets')
 
 @app.get('/api/ml/info')
 def ml_model_info():

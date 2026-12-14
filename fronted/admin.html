@@ -6,7 +6,7 @@
 <title>Administration | CivicConnect AI</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
 <link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="/css/chatbot.css?v=final2">
+<link rel="stylesheet" href="css/chatbot.css?v=final2">
 </head>
 <body class="page-admin">
 <header class="navbar">
@@ -49,7 +49,7 @@
   <select id="adminComplaintSelect" style="flex:1;min-width:260px;min-height:44px;border:1px solid #dce5ef;border-radius:12px;padding:0 12px;font:inherit;background:#fff"></select>
 </div>
 <div class="admin-form"><input id="adminComplaintId" placeholder="Complaint ID e.g. CC1028"><button class="btn btn-secondary" id="loadComplaint"><i class="fa-solid fa-magnifying-glass"></i> Load Case</button><select id="adminStatus"><option>Pending</option><option>In Progress</option><option>Resolution Submitted</option><option>Citizen Verification</option><option>Resolved</option><option>Closed</option><option>Reopened</option><option>Rejected</option></select><input id="adminRemark" placeholder="Case/status remark"><button class="btn btn-primary" id="adminUpdate"><i class="fa-solid fa-arrows-rotate"></i> Update Case</button></div><div id="caseSummary" class="case-summary"></div><div class="resolution-upload"><div class="upload-heading"><span class="upload-icon"><i class="fa-solid fa-camera"></i></span><div><span class="panel-eyebrow">VERIFIED EVIDENCE</span><h3>Submit Resolution Proof</h3><p>Upload the government's actual after-resolution evidence so the citizen can verify the work.</p></div></div><div class="resolution-grid"><label class="file-drop"><input type="file" id="resolutionFile" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime"><i class="fa-solid fa-cloud-arrow-up"></i><strong>Choose Photo / Video</strong><span id="resolutionFileName">JPG, PNG, WEBP, MP4 or MOV · max 15 MB</span></label><div class="resolution-fields"><input id="resolvedBy" placeholder="Officer / authority name" value="Government Officer"><textarea id="resolutionRemark" placeholder="Describe what was repaired or resolved..."></textarea><img id="resolutionPreview" class="resolution-preview" alt="Resolution preview" hidden><button class="btn btn-primary" id="submitResolution"><i class="fa-solid fa-shield-check"></i> Submit Resolution Proof</button></div></div></div><p id="adminResult" class="muted"></p></section></main>
-<script src="../js/api.js"></script><script src="../js/admin.js"></script>
-<script src="/js/chatbot.js?v=final2"></script>
+<script src="js/api.js"></script><script src="js/admin.js"></script>
+<script src="js/chatbot.js?v=final2"></script>
 </body>
 </html>
