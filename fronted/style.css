@@ -2834,3 +2834,352 @@ body:has(#adminComplaintId) .page-title{background:linear-gradient(135deg,#071b3
  .civic-ai-assist .assist-status{margin-left:16px!important;margin-right:16px!important}
  .civic-ai-assist .assist-footer{padding-left:16px!important;padding-right:16px!important}
 }
+
+/* ===== MOBILE RESPONSIVE LAYOUT FIXES (ALL PAGES) ===== */
+html, body {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+.content-grid > *,
+.admin-layout > *,
+.stats-grid > *,
+.side-column > *,
+.cc-performance-grid > *,
+.cc-chart-grid > *,
+.cc-bottom-grid > *,
+.panel,
+.large-panel {
+  min-width: 0;
+}
+
+.stats-grid .stat-card {
+  display: block !important;
+  padding: 18px !important;
+}
+
+.complaint-table-wrapper {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+@media (max-width: 1050px) {
+  .brand-text {
+    display: block !important;
+  }
+}
+
+@media (max-width: 760px) {
+  .navbar {
+    height: auto !important;
+    min-height: 0 !important;
+    padding: 10px 14px 8px !important;
+    flex-wrap: wrap !important;
+    justify-content: space-between !important;
+    gap: 8px !important;
+    width: 100% !important;
+  }
+
+  .brand {
+    min-width: 0 !important;
+    gap: 10px !important;
+  }
+
+  .brand-logo {
+    width: 36px !important;
+    height: 36px !important;
+    font-size: 16px !important;
+    border-radius: 10px !important;
+  }
+
+  .brand-text h2 {
+    font-size: 15px !important;
+    line-height: 1.15 !important;
+  }
+
+  .brand-text span {
+    display: none !important;
+  }
+
+  .nav-actions {
+    margin-left: auto !important;
+    gap: 8px !important;
+  }
+
+  .user-profile .user-avatar {
+    width: 34px !important;
+    height: 34px !important;
+    font-size: 11px !important;
+  }
+
+  .main-nav {
+    order: 3 !important;
+    flex: 0 0 100% !important;
+    width: 100% !important;
+    height: auto !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    gap: 6px !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding: 8px 0 2px !important;
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+  }
+
+  .main-nav::-webkit-scrollbar {
+    display: none;
+  }
+
+  .main-nav a {
+    height: 34px !important;
+    padding: 0 11px !important;
+    border-radius: 9px !important;
+    font-size: 11.5px !important;
+    white-space: nowrap !important;
+    flex: 0 0 auto !important;
+    gap: 6px !important;
+  }
+
+  .main-nav a span {
+    display: inline !important;
+  }
+
+  .main-nav a.active {
+    background: rgba(54, 164, 255, 0.22) !important;
+  }
+
+  .main-nav a:after,
+  .main-nav a.active:after {
+    display: none !important;
+  }
+
+  .page-container {
+    width: 100% !important;
+    max-width: 100% !important;
+    padding: 16px 14px 86px !important;
+  }
+
+  .dashboard-hero {
+    min-height: 0 !important;
+    padding: 22px 18px !important;
+    margin-bottom: 16px !important;
+    border-radius: 18px !important;
+  }
+
+  .hero-content h1 {
+    font-size: 26px !important;
+    line-height: 1.12 !important;
+  }
+
+  .hero-content p {
+    font-size: 12.5px !important;
+    line-height: 1.55 !important;
+    margin-bottom: 16px !important;
+  }
+
+  .hero-actions {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 10px !important;
+  }
+
+  .hero-actions .btn {
+    width: 100% !important;
+    justify-content: center !important;
+  }
+
+  .stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+    margin-bottom: 16px !important;
+  }
+
+  .stats-grid .stat-card {
+    padding: 14px !important;
+    border-radius: 15px !important;
+  }
+
+  .stats-grid .stat-top {
+    margin-bottom: 10px !important;
+  }
+
+  .stats-grid .stat-icon {
+    width: 34px !important;
+    height: 34px !important;
+    font-size: 14px !important;
+    border-radius: 9px !important;
+  }
+
+  .stats-grid .stat-number {
+    font-size: 22px !important;
+  }
+
+  .stats-grid .stat-label {
+    font-size: 11px !important;
+  }
+
+  .panel {
+    padding: 16px !important;
+    border-radius: 16px !important;
+  }
+
+  .panel-header {
+    flex-wrap: wrap !important;
+    gap: 10px !important;
+  }
+
+  .page-title {
+    padding: 20px 18px !important;
+    border-radius: 18px !important;
+    margin-bottom: 16px !important;
+  }
+
+  .page-title h1 {
+    font-size: 24px !important;
+  }
+
+  .content-grid,
+  .side-column,
+  .admin-layout {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 14px !important;
+  }
+
+  .admin-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+  }
+
+  .admin-card {
+    padding: 14px !important;
+  }
+
+  .tracking-hero {
+    padding: 20px 18px !important;
+    flex-direction: column !important;
+    align-items: flex-start !important;
+  }
+
+  .tracking-title {
+    font-size: 19px !important;
+  }
+
+  .tracking-status {
+    text-align: left !important;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 6px;
+  }
+
+  .status-circle {
+    margin: 0 !important;
+    width: 40px !important;
+    height: 40px !important;
+    font-size: 16px !important;
+  }
+
+  /* Analytics shell mobile nav (keep sidebar accessible as top strip) */
+  .cc-analytics-page .cc-shell {
+    flex-direction: column !important;
+  }
+
+  .cc-analytics-page .cc-sidebar {
+    position: static !important;
+    display: flex !important;
+    flex-direction: column !important;
+    width: 100% !important;
+    padding: 12px 14px !important;
+    gap: 10px !important;
+  }
+
+  .cc-analytics-page .cc-brand {
+    padding: 0 0 8px !important;
+  }
+
+  .cc-analytics-page .cc-brand > div:last-child {
+    display: block !important;
+  }
+
+  .cc-analytics-page .cc-nav-label,
+  .cc-analytics-page .cc-sidebar-spacer,
+  .cc-analytics-page .cc-system-card,
+  .cc-analytics-page .cc-sidebar-footer,
+  .cc-analytics-page .cc-nav a b {
+    display: none !important;
+  }
+
+  .cc-analytics-page .cc-nav {
+    flex-direction: row !important;
+    overflow-x: auto !important;
+    scrollbar-width: none;
+    gap: 6px !important;
+  }
+
+  .cc-analytics-page .cc-nav::-webkit-scrollbar {
+    display: none;
+  }
+
+  .cc-analytics-page .cc-nav a {
+    flex: 0 0 auto !important;
+    min-height: 36px !important;
+    padding: 6px 10px !important;
+    white-space: nowrap !important;
+  }
+
+  .cc-analytics-page .cc-nav a > span:last-of-type {
+    display: inline !important;
+  }
+
+  .cc-analytics-page .cc-nav-icon {
+    width: 26px !important;
+    height: 26px !important;
+    font-size: 13px !important;
+  }
+
+  .cc-analytics-page .cc-main {
+    margin-left: 0 !important;
+    width: 100% !important;
+  }
+
+  .cc-analytics-page .cc-content {
+    padding: 16px 14px 86px !important;
+  }
+}
+
+@media (max-width: 520px) {
+  .info-grid,
+  .case-meta {
+    grid-template-columns: 1fr !important;
+  }
+
+  #trackSelect,
+  #complaintSearch,
+  #adminComplaintSelect {
+    min-width: 0 !important;
+    width: 100% !important;
+  }
+
+  #trackLookupInput {
+    min-width: 0 !important;
+    flex: 1 1 140px !important;
+    width: auto !important;
+  }
+
+  #trackLookupBtn {
+    width: auto !important;
+    flex: 0 0 auto !important;
+  }
+
+  .cc-chat-fab {
+    width: 54px !important;
+    height: 54px !important;
+    right: 14px !important;
+    bottom: 14px !important;
+  }
+}

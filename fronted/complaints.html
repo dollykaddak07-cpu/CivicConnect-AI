@@ -78,6 +78,11 @@
 
         </a><a href="advanced.html" title="AI Governance Intelligence"><span class="cc-nav-icon">✦</span><span>Civic Intelligence</span></a>
 
+        <a href="admin.html">
+            <i class="fa-solid fa-shield-halved"></i>
+            <span>Administration</span>
+        </a>
+
     </nav>
 
 </header>
@@ -118,40 +123,18 @@
             display:flex;
             gap:10px;
             flex-wrap:wrap;
+            align-items:center;
+            justify-content:space-between;
         ">
-
-            <button
-                class="btn btn-secondary filter-btn active-filter"
-                data-filter="all"
-                style="cursor:pointer;border:1px solid #e6eaf0;color:#173b70;background:#eaf2ff;"
-            >
-                All
-            </button>
-
-            <button
-                class="btn btn-secondary filter-btn"
-                data-filter="pending"
-                style="cursor:pointer;border:1px solid #e6eaf0;color:#667085;"
-            >
-                Pending
-            </button>
-
-            <button
-                class="btn btn-secondary filter-btn"
-                data-filter="progress"
-                style="cursor:pointer;border:1px solid #e6eaf0;color:#667085;"
-            >
-                In Progress
-            </button>
-
-            <button
-                class="btn btn-secondary filter-btn"
-                data-filter="resolved"
-                style="cursor:pointer;border:1px solid #e6eaf0;color:#667085;"
-            >
-                Resolved
-            </button>
-
+            <div style="display:flex;gap:8px;flex-wrap:wrap;" id="filterBar">
+                <button class="btn btn-secondary filter-btn active-filter" data-filter="all" style="cursor:pointer;border:1px solid #e6eaf0;color:#173b70;background:#eaf2ff;">All</button>
+                <button class="btn btn-secondary filter-btn" data-filter="pending" style="cursor:pointer;border:1px solid #e6eaf0;color:#667085;">Pending</button>
+                <button class="btn btn-secondary filter-btn" data-filter="progress" style="cursor:pointer;border:1px solid #e6eaf0;color:#667085;">In Progress</button>
+                <button class="btn btn-secondary filter-btn" data-filter="verification" style="cursor:pointer;border:1px solid #e6eaf0;color:#667085;">Citizen Verification</button>
+                <button class="btn btn-secondary filter-btn" data-filter="resolved" style="cursor:pointer;border:1px solid #e6eaf0;color:#667085;">Resolved &amp; Closed</button>
+                <button class="btn btn-secondary filter-btn" data-filter="reopened" style="cursor:pointer;border:1px solid #e6eaf0;color:#667085;">Reopened</button>
+            </div>
+            <input id="complaintSearch" type="search" placeholder="Search ID, title, location, category…" style="min-width:240px;padding:9px 12px;border:1px solid #d5e1ec;border-radius:10px;font:inherit;font-size:12px">
         </div>
 
     </div>
@@ -224,198 +207,7 @@
 
 
                 <tbody>
-
-
-                    <tr data-status="progress"
-                        data-id="CC1028">
-
-                        <td>
-                            <strong>
-                                #CC1028
-                            </strong>
-                        </td>
-
-                        <td>
-
-                            <div class="issue-cell">
-
-                                <div class="issue-icon">
-                                    <i class="fa-solid fa-road"></i>
-                                </div>
-
-                                <div>
-
-                                    <strong>
-                                        Road damage near junction
-                                    </strong>
-
-                                    <span>
-                                        Central Market Road
-                                    </span>
-
-                                </div>
-
-                            </div>
-
-                        </td>
-
-                        <td>
-                            Infrastructure
-                        </td>
-
-                        <td>
-                            <span class="badge critical">
-                                Critical
-                            </span>
-                        </td>
-
-                        <td>
-                            Public Works
-                        </td>
-
-                        <td>
-
-                            <span class="status-badge progress">
-
-                                <span></span>
-
-                                In Progress
-
-                            </span>
-
-                        </td>
-
-                    </tr>
-
-
-
-                    <tr data-status="resolved"
-                        data-id="CC1027">
-
-                        <td>
-                            <strong>
-                                #CC1027
-                            </strong>
-                        </td>
-
-                        <td>
-
-                            <div class="issue-cell">
-
-                                <div class="issue-icon green-icon">
-                                    <i class="fa-solid fa-trash"></i>
-                                </div>
-
-                                <div>
-
-                                    <strong>
-                                        Garbage collection delayed
-                                    </strong>
-
-                                    <span>
-                                        Ward 12
-                                    </span>
-
-                                </div>
-
-                            </div>
-
-                        </td>
-
-                        <td>
-                            Sanitation
-                        </td>
-
-                        <td>
-                            <span class="badge medium">
-                                Medium
-                            </span>
-                        </td>
-
-                        <td>
-                            Sanitation
-                        </td>
-
-                        <td>
-
-                            <span class="status-badge resolved">
-
-                                <span></span>
-
-                                Resolved
-
-                            </span>
-
-                        </td>
-
-                    </tr>
-
-
-
-                    <tr data-status="pending"
-                        data-id="CC1026">
-
-                        <td>
-                            <strong>
-                                #CC1026
-                            </strong>
-                        </td>
-
-                        <td>
-
-                            <div class="issue-cell">
-
-                                <div class="issue-icon yellow-icon">
-
-                                    <i class="fa-solid fa-lightbulb"></i>
-
-                                </div>
-
-                                <div>
-
-                                    <strong>
-                                        Street lights not working
-                                    </strong>
-
-                                    <span>
-                                        Station Road
-                                    </span>
-
-                                </div>
-
-                            </div>
-
-                        </td>
-
-                        <td>
-                            Electricity
-                        </td>
-
-                        <td>
-                            <span class="badge low">
-                                Low
-                            </span>
-                        </td>
-
-                        <td>
-                            Electricity
-                        </td>
-
-                        <td>
-
-                            <span class="status-badge pending">
-
-                                <span></span>
-
-                                Pending
-
-                            </span>
-
-                        </td>
-
-                    </tr>
-
-
+                    <tr><td colspan="6" style="text-align:center;padding:30px;color:#64748b">Loading live complaints…</td></tr>
                 </tbody>
 
             </table>
