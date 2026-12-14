@@ -85,4 +85,10 @@ async function initNotifications(buttonEl){
   await refresh();
 }
 
-window.CivicAPI={api,base:API_BASE,initNotifications};
+function mediaUrl(path){
+  if(!path) return '';
+  if(/^https?:\/\//i.test(path)) return path;
+  return API_BASE + (path.startsWith('/') ? path : '/' + path);
+}
+
+window.CivicAPI={api,base:API_BASE,mediaUrl,initNotifications};

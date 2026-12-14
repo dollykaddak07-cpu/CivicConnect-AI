@@ -25,7 +25,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   const initialId = localStorage.getItem('selectedComplaintId');
-  await loadComplaint(initialId);
+  await loadComplaint(initialId, true);
 });
 
 async function populateComplaintPicker() {
@@ -47,9 +47,19 @@ async function populateComplaintPicker() {
   }
 }
 
-async function loadComplaint(id) {
+async function loadComplaint(id, fallbackIfMissing = false) {
   try {
-    const data = await CivicAPI.api(id ? '/api/complaints/' + encodeURIComponent(id) : '/api/complaints');
+    let data;
+    try {
+      data = await CivicAPI.api(id ? '/api/complaints/' + encodeURIComponent(id) : '/api/complaints');
+    } catch (firstErr) {
+      if (id && fallbackIfMissing) {
+        localStorage.removeItem('selectedComplaintId');
+        data = await CivicAPI.api('/api/complaints');
+      } else {
+        throw firstErr;
+      }
+    }
     const x = Array.isArray(data) ? data[0] : data;
     if (!x) throw new Error('Complaint not found');
 
@@ -139,7 +149,8 @@ function renderCitizenEvidence(c) {
   }
   panel.style.display = 'block';
   if (c.evidence_url) {
-    body.innerHTML = `<img src="${esc(c.evidence_url)}" alt="Citizen complaint evidence" style="width:100%;max-height:240px;object-fit:cover;border-radius:12px;border:1px solid #e2e8ef"><small class="muted" style="display:block;margin-top:6px">${esc(c.evidence_name || 'Uploaded photo')}</small>`;
+    const evSrc = CivicAPI.mediaUrl ? CivicAPI.mediaUrl(c.evidence_url) : c.evidence_url;
+    body.innerHTML = `<img src="${esc(evSrc)}" alt="Citizen complaint evidence" style="width:100%;max-height:240px;object-fit:cover;border-radius:12px;border:1px solid #e2e8ef"><small class="muted" style="display:block;margin-top:6px">${esc(c.evidence_name || 'Uploaded photo')}</small>`;
   } else {
     body.innerHTML = `<p class="muted" style="font-size:12px">Attached file reference: <strong>${esc(c.evidence_name)}</strong></p>`;
   }
@@ -207,9 +218,11 @@ function renderProof(c) {
     panel.innerHTML = '<div class="proof-empty"><i class="fa-solid fa-camera"></i><div><strong>Resolution proof not submitted yet</strong><p>The government authority will upload photo/video evidence after resolving the issue.</p></div></div>';
     return;
   }
+  const videoUrl = CivicAPI.mediaUrl ? CivicAPI.mediaUrl(c.resolution_video) : c.resolution_video;
+  const photoUrl = CivicAPI.mediaUrl ? CivicAPI.mediaUrl(c.resolution_photo) : c.resolution_photo;
   const media = c.resolution_video
-    ? `<video controls src="${esc(c.resolution_video)}"></video>`
-    : `<img src="${esc(c.resolution_photo)}" alt="Government resolution proof">`;
+    ? `<video controls src="${esc(videoUrl)}"></video>`
+    : `<img src="${esc(photoUrl)}" alt="Government resolution proof">`;
   panel.innerHTML = `<div class="proof-title"><div><span class="panel-eyebrow">GOVERNMENT EVIDENCE</span><h2>Resolution Proof</h2></div><span class="proof-score">AI relevance ${c.resolution_confidence || 0}%</span></div><div class="before-after"><div><label>Resolution Evidence</label>${media}</div><div class="proof-copy"><h3>${esc(c.resolution_remark || 'Issue marked as resolved by the authority.')}</h3><p><b>Submitted by:</b> ${esc(c.resolved_by || 'Government Officer')}</p><p><b>Submitted on:</b> ${esc(c.resolution_date || '')}</p><p class="proof-note"><i class="fa-solid fa-shield-check"></i> Evidence has been received and is ready for citizen verification.</p></div></div>${c.status === 'Citizen Verification' ? `<div class="citizen-verify"><h3>Has your issue actually been resolved?</h3><p>Review the government proof above and confirm whether the work is complete.</p><div><button class="verify-btn yes" id="confirmResolution"><i class="fa-solid fa-check"></i> Yes, Issue Is Resolved</button><button class="verify-btn no" id="rejectResolution"><i class="fa-solid fa-rotate-left"></i> No, Reopen Complaint</button></div><div id="feedbackBox"></div></div>` : ''}`;
   document.getElementById('confirmResolution')?.addEventListener('click', () => feedbackForm('confirmed', c));
   document.getElementById('rejectResolution')?.addEventListener('click', () => feedbackForm('rejected', c));

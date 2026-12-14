@@ -90,25 +90,34 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   }
 
-  async function loadCaseById(id) {
-    if (!id) {
-      out.textContent = 'Enter a complaint ID.';
-      out.className = 'muted error-text';
+  async function loadCaseById(id, silent = false) {
+    const normalized = String(id || '').trim().toUpperCase();
+    if (!normalized) {
+      if (!silent) {
+        out.textContent = 'Enter a complaint ID.';
+        out.className = 'muted error-text';
+      }
       return;
     }
     try {
-      const c = await CivicAPI.api('/api/complaints/' + encodeURIComponent(id));
+      const c = await CivicAPI.api('/api/complaints/' + encodeURIComponent(normalized));
       idEl.value = c.id;
       if (selectEl) selectEl.value = c.id;
       if (statusEl && Array.from(statusEl.options).some(o => o.value === c.status)) {
         statusEl.value = c.status;
       }
       renderCase(c);
-      out.textContent = `Loaded ${c.id}.`;
-      out.className = 'muted success-text';
+      if (!silent) {
+        out.textContent = `Loaded ${c.id}.`;
+        out.className = 'muted success-text';
+      }
     } catch (e) {
-      out.textContent = 'Complaint not found.';
-      out.className = 'muted error-text';
+      if (silent) {
+        localStorage.removeItem('selectedComplaintId');
+      } else {
+        out.textContent = 'Complaint not found.';
+        out.className = 'muted error-text';
+      }
     }
   }
 
@@ -116,12 +125,19 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (selectEl.value) loadCaseById(selectEl.value);
   });
 
+  idEl?.addEventListener('keydown', e => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      loadCaseById(idEl.value);
+    }
+  });
+
   document.getElementById('loadComplaint')?.addEventListener('click', () => {
-    loadCaseById(idEl.value.trim());
+    loadCaseById(idEl.value);
   });
 
   document.getElementById('adminUpdate')?.addEventListener('click', async () => {
-    const id = idEl.value.trim();
+    const id = idEl.value.trim().toUpperCase();
     if (!id) { out.textContent = 'Enter a complaint ID.'; out.className = 'muted error-text'; return; }
     try {
       const c = await CivicAPI.api('/api/complaints/' + encodeURIComponent(id) + '/status', {
@@ -139,7 +155,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
 
   document.getElementById('submitResolution')?.addEventListener('click', async () => {
-    const id = idEl.value.trim();
+    const id = idEl.value.trim().toUpperCase();
     if (!id) { out.textContent = 'Enter a complaint ID first.'; out.className = 'muted error-text'; return; }
     if (!file?.files?.[0]) { out.textContent = 'Please select a resolution photo or video.'; out.className = 'muted error-text'; return; }
     const fd = new FormData();
@@ -170,7 +186,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       ? `<div style="margin-top:8px;padding:8px 10px;border-radius:9px;background:#eef6ff;color:#174574;font-size:11px"><strong>Authority Translation:</strong> ${esc(c.translated_text)}</div>`
       : '';
     const citizenEv = c.evidence_url
-      ? `<div style="margin-top:10px"><small style="display:block;color:#64748b;margin-bottom:4px">Citizen-submitted evidence:</small><img src="${esc(c.evidence_url)}" alt="Citizen evidence" style="max-height:130px;border-radius:10px;border:1px solid #dbe5f1"></div>`
+      ? `<div style="margin-top:10px"><small style="display:block;color:#64748b;margin-bottom:4px">Citizen-submitted evidence:</small><img src="${esc(CivicAPI.mediaUrl ? CivicAPI.mediaUrl(c.evidence_url) : c.evidence_url)}" alt="Citizen evidence" style="max-height:130px;border-radius:10px;border:1px solid #dbe5f1"></div>`
       : '';
     box.innerHTML = `<div class="case-head"><div><span class="panel-eyebrow">CASE ${esc(c.id)}</span><h3>${esc(c.title)}</h3><p>${esc(c.description)}</p>${translation}${citizenEv}</div><span class="case-status">${esc(c.status)}</span></div><div class="case-meta"><span><b>Department</b>${esc(c.department)}</span><span><b>Priority</b>${esc(c.priority)} (${c.priority_score ?? 0}/100)</span><span><b>Category</b>${esc(c.category)}</span><span><b>AI Confidence</b>${c.confidence}%</span></div>${group}${c.resolution_photo || c.resolution_video ? `<div class="proof-mini"><strong>Resolution proof submitted</strong><span>AI relevance: ${c.resolution_confidence || 0}% · By ${esc(c.resolved_by || 'Officer')}</span></div>` : ''}`;
   }
@@ -181,6 +197,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   await refreshOperations();
   const saved = localStorage.getItem('selectedComplaintId');
   if (saved) {
-    loadCaseById(saved);
+    loadCaseById(saved, true);
   }
 });

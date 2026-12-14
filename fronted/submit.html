@@ -487,13 +487,13 @@
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
-// GPS button fallback: bind directly even if another script fails.
+// GPS button fallback: bind only if CivicGPS did not load.
 document.addEventListener("DOMContentLoaded", function(){
+  if(window.CivicGPS&&typeof window.CivicGPS.locate==="function")return;
   const btn=document.getElementById("useMyLocation");
   const status=document.getElementById("gpsStatus");
   if(!btn)return;
   btn.onclick=function(){
-    if(window.CivicGPS&&typeof window.CivicGPS.locate==="function"){window.CivicGPS.locate();return;}
     if(!navigator.geolocation){if(status)status.textContent="❌ Your browser does not support location.";return;}
     if(status)status.textContent="📡 Requesting location... Please allow Chrome location access.";
     navigator.geolocation.getCurrentPosition(function(pos){
