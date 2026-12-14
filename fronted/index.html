@@ -79,6 +79,11 @@
             <span>Civic Intelligence</span>
         </a>
 
+        <a href="admin.html">
+            <i class="fa-solid fa-shield-halved"></i>
+            <span>Administration</span>
+        </a>
+
     </nav>
 
 
@@ -90,9 +95,7 @@
 
             <i class="fa-regular fa-bell"></i>
 
-            <span class="notification-count">
-                3
-            </span>
+            <span class="notification-count" id="notificationCount" style="display:none">0</span>
 
         </button>
 
@@ -211,8 +214,8 @@
                     <i class="fa-solid fa-file-lines"></i>
                 </div>
 
-                <span class="stat-trend positive">
-                    +12%
+                <span class="stat-trend positive" id="trendTotal">
+                    Live
                 </span>
 
             </div>
@@ -222,11 +225,11 @@
             </span>
 
             <strong class="stat-number">
-                128
+                —
             </strong>
 
             <span class="stat-footer">
-                This month
+                All registered
             </span>
 
         </article>
@@ -241,18 +244,18 @@
                     <i class="fa-solid fa-circle-check"></i>
                 </div>
 
-                <span class="stat-trend positive">
-                    67.2%
+                <span class="stat-trend positive" id="trendResolved">
+                    0%
                 </span>
 
             </div>
 
             <span class="stat-label">
-                Resolved
+                Resolved &amp; Closed
             </span>
 
             <strong class="stat-number">
-                86
+                —
             </strong>
 
             <span class="stat-footer">
@@ -271,18 +274,18 @@
                     <i class="fa-solid fa-spinner"></i>
                 </div>
 
-                <span class="stat-trend">
-                    24.2%
+                <span class="stat-trend" id="trendActive">
+                    0%
                 </span>
 
             </div>
 
             <span class="stat-label">
-                In Progress
+                Active Cases
             </span>
 
             <strong class="stat-number">
-                31
+                —
             </strong>
 
             <span class="stat-footer">
@@ -301,7 +304,7 @@
                     <i class="fa-solid fa-triangle-exclamation"></i>
                 </div>
 
-                <span class="stat-trend danger">
+                <span class="stat-trend danger" id="trendCritical">
                     Attention
                 </span>
 
@@ -312,7 +315,7 @@
             </span>
 
             <strong class="stat-number">
-                11
+                —
             </strong>
 
             <span class="stat-footer">
@@ -388,218 +391,10 @@
                     </thead>
 
 
-                    <tbody>
-
-                        <tr data-id="CC1028">
-
-                            <td>
-                                <strong>#CC1028</strong>
-                            </td>
-
-                            <td>
-                                <div class="issue-cell">
-
-                                    <div class="issue-icon">
-                                        <i class="fa-solid fa-road"></i>
-                                    </div>
-
-                                    <div>
-                                        <strong>
-                                            Road damage near main junction
-                                        </strong>
-
-                                        <span>
-                                            Central Market Road
-                                        </span>
-                                    </div>
-
-                                </div>
-                            </td>
-
-                            <td>
-                                Infrastructure
-                            </td>
-
-                            <td>
-                                <span class="badge critical">
-                                    Critical
-                                </span>
-                            </td>
-
-                            <td>
-                                <span class="status-badge progress">
-                                    <span></span>
-                                    In Progress
-                                </span>
-                            </td>
-
+                    <tbody id="recentComplaintsBody">
+                        <tr>
+                            <td colspan="5" style="text-align:center;padding:28px;color:#64748b">Loading live complaints…</td>
                         </tr>
-
-
-
-                        <tr data-id="CC1027">
-
-                            <td>
-                                <strong>#CC1027</strong>
-                            </td>
-
-                            <td>
-
-                                <div class="issue-cell">
-
-                                    <div class="issue-icon green-icon">
-                                        <i class="fa-solid fa-trash"></i>
-                                    </div>
-
-                                    <div>
-
-                                        <strong>
-                                            Garbage collection delayed
-                                        </strong>
-
-                                        <span>
-                                            Ward 12
-                                        </span>
-
-                                    </div>
-
-                                </div>
-
-                            </td>
-
-                            <td>
-                                Sanitation
-                            </td>
-
-                            <td>
-
-                                <span class="badge medium">
-                                    Medium
-                                </span>
-
-                            </td>
-
-                            <td>
-
-                                <span class="status-badge resolved">
-                                    <span></span>
-                                    Resolved
-                                </span>
-
-                            </td>
-
-                        </tr>
-
-
-
-                        <tr data-id="CC1026">
-
-                            <td>
-                                <strong>#CC1026</strong>
-                            </td>
-
-                            <td>
-
-                                <div class="issue-cell">
-
-                                    <div class="issue-icon yellow-icon">
-                                        <i class="fa-solid fa-lightbulb"></i>
-                                    </div>
-
-                                    <div>
-
-                                        <strong>
-                                            Street lights not working
-                                        </strong>
-
-                                        <span>
-                                            Station Road
-                                        </span>
-
-                                    </div>
-
-                                </div>
-
-                            </td>
-
-                            <td>
-                                Electricity
-                            </td>
-
-                            <td>
-
-                                <span class="badge low">
-                                    Low
-                                </span>
-
-                            </td>
-
-                            <td>
-
-                                <span class="status-badge pending">
-                                    <span></span>
-                                    Pending
-                                </span>
-
-                            </td>
-
-                        </tr>
-
-
-
-                        <tr data-id="CC1025">
-
-                            <td>
-                                <strong>#CC1025</strong>
-                            </td>
-
-                            <td>
-
-                                <div class="issue-cell">
-
-                                    <div class="issue-icon blue-icon">
-                                        <i class="fa-solid fa-droplet"></i>
-                                    </div>
-
-                                    <div>
-
-                                        <strong>
-                                            Water supply interruption
-                                        </strong>
-
-                                        <span>
-                                            Shivaji Nagar
-                                        </span>
-
-                                    </div>
-
-                                </div>
-
-                            </td>
-
-                            <td>
-                                Water
-                            </td>
-
-                            <td>
-
-                                <span class="badge critical">
-                                    Critical
-                                </span>
-
-                            </td>
-
-                            <td>
-
-                                <span class="status-badge progress">
-                                    <span></span>
-                                    In Progress
-                                </span>
-
-                            </td>
-
-                        </tr>
-
                     </tbody>
 
                 </table>

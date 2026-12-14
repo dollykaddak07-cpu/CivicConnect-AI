@@ -3,6 +3,8 @@ let allComplaints = [];
 
 const $ = id => document.getElementById(id);
 const esc = value => String(value ?? '').replace(/[&<>'"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));
+const isResolved = c => c.status === 'Resolved' || c.status === 'Closed';
+const isActive = c => !['Resolved', 'Closed', 'Rejected'].includes(c.status);
 
 function dateOf(c) { const d = new Date(String(c.created_at || '').replace(' ', 'T')); return isNaN(d) ? null : d; }
 function filteredComplaints(period) {
@@ -43,13 +45,13 @@ function renderCharts(rows) {
   charts.category = new Chart($('categoryChart'),{type:'doughnut',data:{labels:Object.keys(cat),datasets:[{data:Object.values(cat),backgroundColor:palette,borderWidth:0,hoverOffset:5}]},options:{responsive:true,maintainAspectRatio:false,cutout:'72%',plugins:{legend:{position:'bottom',labels:{usePointStyle:true,boxWidth:8,padding:12,color:'#536174',font:{size:10,weight:'600'}}}}}});
   charts.priority = new Chart($('priorityChart'),{type:'doughnut',data:{labels:Object.keys(priority),datasets:[{data:Object.values(priority),backgroundColor:['#ef4444','#f59e0b','#22c55e','#94a3b8'],borderWidth:0,hoverOffset:5}]},options:{responsive:true,maintainAspectRatio:false,cutout:'70%',plugins:{legend:{position:'bottom',labels:{usePointStyle:true,boxWidth:8,padding:12,color:'#536174',font:{size:10,weight:'600'}}}}}});
 
-  const depLabels=Object.keys(dept); const depResolved=depLabels.map(d=>rows.filter(c=>(c.department||'Other')===d && c.status==='Resolved').length);
-  charts.department = new Chart($('departmentChart'),{type:'bar',data:{labels:depLabels,datasets:[{label:'Total',data:depLabels.map(d=>dept[d]),backgroundColor:'rgba(37,99,235,.82)',borderRadius:6,barThickness:16},{label:'Resolved',data:depResolved,backgroundColor:'rgba(22,163,106,.78)',borderRadius:6,barThickness:16}]},options:{...chartDefaults(),plugins:{legend:{position:'top',align:'end',labels:{usePointStyle:true,boxWidth:8,color:'#536174',font:{size:10,weight:'600'}}}},scales:{x:{grid:{display:false},ticks:{color:tickColor,font:{size:10}}},y:{grid:{color:gridColor},ticks:{color:tickColor,precision:0},beginAtZero:true}}}});
+  const depLabels=Object.keys(dept); const depResolved=depLabels.map(d=>rows.filter(c=>(c.department||'Other')===d && isResolved(c)).length);
+  charts.department = new Chart($('departmentChart'),{type:'bar',data:{labels:depLabels,datasets:[{label:'Total',data:depLabels.map(d=>dept[d]),backgroundColor:'rgba(37,99,235,.82)',borderRadius:6,barThickness:16},{label:'Resolved / Closed',data:depResolved,backgroundColor:'rgba(22,163,106,.78)',borderRadius:6,barThickness:16}]},options:{...chartDefaults(),plugins:{legend:{position:'top',align:'end',labels:{usePointStyle:true,boxWidth:8,color:'#536174',font:{size:10,weight:'600'}}}},scales:{x:{grid:{display:false},ticks:{color:tickColor,font:{size:10}}},y:{grid:{color:gridColor},ticks:{color:tickColor,precision:0},beginAtZero:true}}}});
 }
 
 function renderTable(rows){
   const zones={};
-  rows.forEach(c=>{const z=(c.location||'Unknown location').trim()||'Unknown location'; if(!zones[z])zones[z]={total:0,resolved:0,critical:0}; zones[z].total++; if(c.status==='Resolved')zones[z].resolved++; if(c.priority==='Critical')zones[z].critical++;});
+  rows.forEach(c=>{const z=(c.location||'Unknown location').trim()||'Unknown location'; if(!zones[z])zones[z]={total:0,resolved:0,critical:0}; zones[z].total++; if(isResolved(c))zones[z].resolved++; if(c.priority==='Critical')zones[z].critical++;});
   const data=Object.entries(zones).sort((a,b)=>b[1].total-a[1].total).slice(0,7);
   $('locationTableBody').innerHTML=data.length?data.map(([z,v],i)=>`<tr><td><div class="zone-cell"><span>${i+1}</span><strong>${esc(z)}</strong></div></td><td>${v.total}</td><td>${v.resolved}</td><td><b class="critical-number">${v.critical}</b></td><td><div class="rate-cell"><div><span style="width:${pct(v.resolved,v.total)}%"></span></div><strong>${pct(v.resolved,v.total)}%</strong></div></td></tr>`).join(''):`<tr><td colspan="5" class="empty-row">No location data available for this period.</td></tr>`;
 }
@@ -60,8 +62,8 @@ function renderTopIssues(rows){
 }
 
 function renderInsights(rows){
-  const total=rows.length, resolved=rows.filter(c=>c.status==='Resolved').length, critical=rows.filter(c=>c.priority==='Critical').length;
-  const active=rows.filter(c=>c.status==='Pending'||c.status==='In Progress').length;
+  const total=rows.length, resolved=rows.filter(isResolved).length, critical=rows.filter(c=>c.priority==='Critical').length;
+  const active=rows.filter(isActive).length;
   const cat=countBy(rows,'category'); const top=Object.entries(cat).sort((a,b)=>b[1]-a[1])[0];
   const gps=rows.filter(c=>c.latitude!=null && c.longitude!=null).length;
   let text='The dashboard is monitoring the latest complaint workload and service-delivery signals.';
@@ -75,7 +77,7 @@ function renderInsights(rows){
 }
 
 function render(rows){
-  const total=rows.length, resolved=rows.filter(c=>c.status==='Resolved').length, pending=rows.filter(c=>c.status==='Pending').length, progress=rows.filter(c=>c.status==='In Progress').length, rejected=rows.filter(c=>c.status==='Rejected').length, critical=rows.filter(c=>c.priority==='Critical').length, gps=rows.filter(c=>c.latitude!=null && c.longitude!=null).length;
+  const total=rows.length, resolved=rows.filter(isResolved).length, pending=rows.filter(c=>c.status==='Pending').length, progress=rows.filter(c=>['In Progress','Resolution Submitted','Citizen Verification','Reopened'].includes(c.status)).length, rejected=rows.filter(c=>c.status==='Rejected').length, critical=rows.filter(c=>c.priority==='Critical').length, gps=rows.filter(c=>c.latitude!=null && c.longitude!=null).length;
   $('totalComplaints').textContent=total; $('resolvedComplaints').textContent=resolved; $('pendingComplaints').textContent=pending+progress; $('criticalComplaints').textContent=critical; $('gpsCoverage').textContent=pct(gps,total)+'%'; $('resolutionRate').textContent=pct(resolved,total)+'%'; $('resolutionProgress').style.width=pct(resolved,total)+'%';
   $('resolvedSub').textContent=resolved?`${pct(resolved,total)}% of selected cases`: 'No resolved cases yet';
   $('statusResolved').textContent=resolved; $('statusProgress').textContent=progress; $('statusPending').textContent=pending; $('statusRejected').textContent=rejected;
@@ -94,4 +96,11 @@ function exportReport(){
   const body=rows.map(c=>[c.id,c.title,c.category,c.priority,c.department,c.status,c.location,c.language,c.created_at]); const csv=[head,...body].map(r=>r.map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(',')).join('\n'); const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=`civicconnect-analytics-${new Date().toISOString().slice(0,10)}.csv`; a.click(); URL.revokeObjectURL(a.href); toast('Report exported');
 }
 
-document.addEventListener('DOMContentLoaded',()=>{ $('analysisPeriod').addEventListener('change',()=>render(filteredComplaints($('analysisPeriod').value))); $('refreshBtn').addEventListener('click',load); $('exportReportBtn').addEventListener('click',exportReport); load(); });
+document.addEventListener('DOMContentLoaded',()=>{
+  $('analysisPeriod').addEventListener('change',()=>render(filteredComplaints($('analysisPeriod').value)));
+  $('refreshBtn').addEventListener('click',load);
+  $('exportReportBtn').addEventListener('click',exportReport);
+  const notifBtn=$('analyticsNotifBtn');
+  if(notifBtn && CivicAPI.initNotifications) CivicAPI.initNotifications(notifBtn);
+  load();
+});

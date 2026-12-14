@@ -25,7 +25,83 @@ app = FastAPI(title='CivicConnect AI API', version='3.0.0')
 app.add_middleware(CORSMiddleware, allow_origins=['*'], allow_methods=['*'], allow_headers=['*'])
 
 ALLOWED_RESOLUTION = {'.jpg', '.jpeg', '.png', '.webp', '.mp4', '.mov'}
+ALLOWED_EVIDENCE = {'.jpg', '.jpeg', '.png', '.webp', '.gif'}
 MAX_UPLOAD = 15 * 1024 * 1024
+
+
+def inspect_media_file(ext: str, data: bytes, remark: str = '', is_video_allowed: bool = True):
+    """Validate uploaded media bytes and compute an evidence integrity/relevance score."""
+    if not data:
+        raise HTTPException(400, 'Uploaded file is empty.')
+    if len(data) > MAX_UPLOAD:
+        raise HTTPException(400, 'File is larger than 15 MB.')
+
+    ext = ext.lower()
+    width = height = None
+    media_kind = 'image'
+
+    if ext == '.png':
+        if len(data) < 24 or data[:8] != b'\x89PNG\r\n\x1a\n':
+            raise HTTPException(400, 'Invalid or corrupted PNG image.')
+        width = int.from_bytes(data[16:20], 'big')
+        height = int.from_bytes(data[20:24], 'big')
+        if width <= 0 or height <= 0:
+            raise HTTPException(400, 'Invalid PNG image dimensions.')
+    elif ext in {'.jpg', '.jpeg'}:
+        if len(data) < 4 or data[:2] != b'\xff\xd8':
+            raise HTTPException(400, 'Invalid or corrupted JPEG image.')
+        i = 2
+        while i + 9 < len(data):
+            if data[i] != 0xFF:
+                i += 1
+                continue
+            marker = data[i + 1]
+            if marker in (0xC0, 0xC1, 0xC2, 0xC3):
+                height = int.from_bytes(data[i + 5:i + 7], 'big')
+                width = int.from_bytes(data[i + 7:i + 9], 'big')
+                break
+            if marker in (0xD8, 0xD9, 0x01) or (0xD0 <= marker <= 0xD7):
+                i += 2
+            else:
+                seg_len = int.from_bytes(data[i + 2:i + 4], 'big')
+                if seg_len < 2:
+                    break
+                i += 2 + seg_len
+    elif ext == '.webp':
+        if len(data) < 16 or data[:4] != b'RIFF' or data[8:12] != b'WEBP':
+            raise HTTPException(400, 'Invalid or corrupted WEBP image.')
+    elif ext == '.gif':
+        if len(data) < 10 or data[:6] not in (b'GIF87a', b'GIF89a'):
+            raise HTTPException(400, 'Invalid or corrupted GIF image.')
+        width = int.from_bytes(data[6:8], 'little')
+        height = int.from_bytes(data[8:10], 'little')
+    elif ext in {'.mp4', '.mov'}:
+        if not is_video_allowed:
+            raise HTTPException(400, 'Video is not supported for this upload.')
+        media_kind = 'video'
+        if len(data) < 16 or (b'ftyp' not in data[:64] and b'moov' not in data[:256] and b'mdat' not in data[:256]):
+            raise HTTPException(400, 'Invalid or corrupted MP4/MOV video file.')
+    else:
+        raise HTTPException(400, 'Unsupported file type.')
+
+    score = 72 if media_kind == 'image' else 70
+    if len(data) >= 15_000:
+        score += 8
+    elif len(data) >= 2_000:
+        score += 4
+    if width and height:
+        if width >= 400 and height >= 300:
+            score += 8
+        elif width >= 100 and height >= 100:
+            score += 4
+    else:
+        score += 4
+    if remark and len(remark.strip()) >= 12:
+        score += 8
+    elif remark and len(remark.strip()) >= 4:
+        score += 4
+
+    return min(98, score), width, height
 
 class ComplaintIn(BaseModel):
     title: str = Field(min_length=3)
@@ -59,8 +135,15 @@ def priority_score(text, category, priority, lat=None, lon=None):
     if priority=='Critical': score += 38
     elif priority=='Medium': score += 20
     else: score += 8
-    for pat,pts in [(r'child|elderly|women|public safety|accident|fire|danger',12),(r'urgent|immediately|emergency|critical',10),(r'no water|power cut|outage',8),(r'large|huge|multiple|many people',5)]:
+    for pat,pts in [
+        (r'child|elderly|women|public safety|accident|fire|danger|धोकादायक|अपघात|आग|खतरनाक|दुर्घटना|असुरक्षित|मुले|बच्चे|महिला',12),
+        (r'urgent|immediately|emergency|critical|तात्काळ|लवकरात लवकर|तातडीने|तुरंत|आपातकालीन|गंभीर',10),
+        (r'no water|power cut|outage|पाणी नाही|पाणीपुरवठा बंद|वीज नाही|पानी नहीं|सप्लाई बंद|बिजली बंद',8),
+        (r'large|huge|multiple|many people|मोठा|मोठे|अनेक|बड़ा|बहुत|कई लोग',5),
+    ]:
         if re.search(pat,t): score += pts
+    if lat is not None and lon is not None:
+        score += 2
     return max(1,min(100,score))
 
 def sla_for(priority):
@@ -73,16 +156,16 @@ def audit(complaint_id, action, actor='System', details=''):
     c.commit(); c.close()
 
 def issue_family(text):
-    """Return a small civic-issue family so paraphrased complaints can match."""
+    """Return a small civic-issue family so paraphrased and multilingual complaints can match."""
     t=(text or '').lower()
     families={
-      'road_damage':['pothole','pot hole','road hole','road damage','damaged road','broken road','road is badly','road badly','crater'],
-      'garbage':['garbage','waste','trash','rubbish','litter','dumping','unclean'],
-      'water':['water supply','no water','water shortage','water problem','water interruption','pipeline','leakage'],
-      'electricity':['street light','streetlight','lights not working','light not working','electricity','power cut','power outage','dark area'],
-      'drainage':['drain','drainage','sewage','sewer','blocked drain','waterlogging'],
-      'traffic':['traffic','signal','congestion','road blockage','parking'],
-      'public_safety':['unsafe','dangerous','safety','accident','hazard','risk'],
+      'road_damage':['pothole','pot hole','road hole','road damage','damaged road','broken road','road is badly','road badly','crater','खड्डा','रस्ता','रस्त्यावर','गड्ढा','सड़क','खराब रस्ता','खराब सड़क'],
+      'garbage':['garbage','waste','trash','rubbish','litter','dumping','unclean','कचरा','गंदगी','अस्वच्छ','कचऱ्याचे'],
+      'water':['water supply','no water','water shortage','water problem','water interruption','pipeline','leakage','पाणी','पाणीपुरवठा','पानी','जल','गळती','रिसाव','पाइपलाइन'],
+      'electricity':['street light','streetlight','lights not working','light not working','electricity','power cut','power outage','dark area','वीज','दिवा','पथदिवे','बिजली','लाइट','अंधेरा','अंधार'],
+      'drainage':['drain','drainage','sewage','sewer','blocked drain','waterlogging','गटार','नाला','नाली','सांडपाणी','जलभराव'],
+      'traffic':['traffic','signal','congestion','road blockage','parking','वाहतूक','सिग्नल','ट्रैफिक','जाम'],
+      'public_safety':['unsafe','dangerous','safety','accident','hazard','risk','धोकादायक','अपघात','खतरनाक','दुर्घटना','असुरक्षित','आग'],
     }
     for family, words in families.items():
         if any(w in t for w in words): return family
@@ -127,8 +210,7 @@ def duplicate_match(title, description, location, category=None, latitude=None, 
         score=duplicate_score(title,description,location,category,r['title'],r['description'],r['location'],r['category'],latitude,longitude,r['latitude'],r['longitude'])
         if not best or score>best['score']:
             best={'id':r['id'],'score':score,'title':r['title'],'status':r['status'],'category':r['category']}
-    # 55 is intentionally tolerant for paraphrased reports; family + location/category provide the strong signal.
-    return best if best and best['score']>=75 else None
+    return best if best and best['score']>=72 else None
 
 def group_members(group_id):
     if not group_id: return []
@@ -171,7 +253,7 @@ def group_status_after_feedback(group_id):
     members=group_members(group_id)
     if not members: return
     if any(m.get('citizen_decision')=='rejected' for m in members): target='Reopened'
-    elif any(m.get('citizen_decision')=='confirmed' for m in members): target='Closed'
+    elif all(m.get('citizen_decision')=='confirmed' for m in members): target='Closed'
     else: target='Citizen Verification'
     now=datetime.now().isoformat(timespec='seconds'); c=db()
     for m in members: c.execute('UPDATE complaints SET status=?,closed_at=?,reopened_at=?,updated_at=? WHERE id=?',(target,now if target=='Closed' else None,now if target=='Reopened' else None,now,m['id']))
@@ -192,7 +274,7 @@ def init_db():
       resolution_date TEXT,resolution_confidence INTEGER DEFAULT 0,citizen_feedback TEXT,
       citizen_rating INTEGER,citizen_decision TEXT,closed_at TEXT,reopened_at TEXT,
       duplicate_group_id TEXT,primary_complaint_id TEXT,affected_citizens_count INTEGER DEFAULT 1,
-      ml_category TEXT,ml_confidence REAL,ml_model TEXT)''')
+      ml_category TEXT,ml_confidence REAL,ml_model TEXT,evidence_url TEXT,translated_text TEXT)''')
     cols = {r['name'] for r in c.execute('PRAGMA table_info(complaints)').fetchall()}
     additions = {
       'priority_score':'INTEGER DEFAULT 0','sla_hours':'INTEGER DEFAULT 168','sla_due_at':'TEXT','escalated':'INTEGER DEFAULT 0','duplicate_of':'TEXT','duplicate_score':'INTEGER DEFAULT 0',
@@ -200,40 +282,113 @@ def init_db():
       'resolution_date':'TEXT','resolution_confidence':'INTEGER DEFAULT 0','citizen_feedback':'TEXT',
       'citizen_rating':'INTEGER','citizen_decision':'TEXT','closed_at':'TEXT','reopened_at':'TEXT',
       'duplicate_group_id':'TEXT','primary_complaint_id':'TEXT','affected_citizens_count':'INTEGER DEFAULT 1',
-      'ml_category':'TEXT','ml_confidence':'REAL','ml_model':'TEXT'
+      'ml_category':'TEXT','ml_confidence':'REAL','ml_model':'TEXT','evidence_url':'TEXT','translated_text':'TEXT'
     }
     for name, typ in additions.items():
         if name not in cols: c.execute(f'ALTER TABLE complaints ADD COLUMN {name} {typ}')
     if c.execute('SELECT COUNT(*) FROM complaints').fetchone()[0] == 0:
         seed = [
-          ('CC1028','Road damage near main junction','Large potholes are causing traffic and safety problems.','Central Market Road',20.5937,78.9629,'Infrastructure','Critical','Public Works',94,'In Progress','English',None,'2026-09-05 10:30','2026-09-05 10:30','',None,None,None,None,None,0,None,None,None,None,None),
-          ('CC1027','Garbage collection delayed','Garbage has not been collected for two days.','Ward 12',20.595,78.965,'Sanitation','Medium','Sanitation',91,'Resolved','English',None,'2026-09-03 09:20','2026-09-03 09:20','',None,None,None,None,None,0,'Collection completed',4,'confirmed','2026-09-04 15:00',None),
-          ('CC1026','Street lights not working','Street lights are not working on Station Road.','Station Road',20.59,78.96,'Electricity','Low','Electricity',89,'Pending','English',None,'2026-09-02 18:10','2026-09-02 18:10','',None,None,None,None,None,0,None,None,None,None,None),
-          ('CC1025','Water supply interruption','No water supply since morning in the residential area.','Shivaji Nagar',20.587,78.958,'Water Supply','Critical','Water Department',96,'In Progress','English',None,'2026-09-01 08:45','2026-09-01 08:45','',None,None,None,None,None,0,None,None,None,None,None)
+          ('CC1028','Road damage near main junction','Large potholes are causing traffic and safety problems.','Central Market Road',20.5937,78.9629,'Infrastructure','Critical','Public Works',94,'In Progress','English',None,'2026-09-05 10:30','2026-09-05 10:30','',None,None,None,None),
+          ('CC1027','Garbage collection delayed','Garbage has not been collected for two days.','Ward 12',20.595,78.965,'Sanitation','Medium','Sanitation',91,'Resolved','English',None,'2026-09-03 09:20','2026-09-04 15:00','Collection completed','Collection completed',4,'confirmed','2026-09-04 15:00'),
+          ('CC1026','Street lights not working','Street lights are not working on Station Road.','Station Road',20.59,78.96,'Electricity','Low','Electricity',89,'Pending','English',None,'2026-09-02 18:10','2026-09-02 18:10','',None,None,None,None),
+          ('CC1025','Water supply interruption','No water supply since morning in the residential area.','Shivaji Nagar',20.587,78.958,'Water Supply','Critical','Water Department',96,'In Progress','English',None,'2026-09-01 08:45','2026-09-01 08:45','',None,None,None,None)
         ]
-        c.executemany('''INSERT INTO complaints (id,title,description,location,latitude,longitude,category,priority,department,confidence,status,language,evidence_name,created_at,updated_at,remark) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)''', [x[:16] for x in seed])
+        c.executemany('''INSERT INTO complaints (id,title,description,location,latitude,longitude,category,priority,department,confidence,status,language,evidence_name,created_at,updated_at,remark,resolution_remark,citizen_rating,citizen_decision,closed_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)''', seed)
         for r in c.execute('SELECT id,title,description,location,priority,category,created_at FROM complaints').fetchall():
             ps=priority_score(r['title']+' '+r['description'],r['category'] if 'category' in r.keys() else 'Other',r['priority'])
             sla=sla_for(r['priority']); due=(datetime.fromisoformat(r['created_at'])+timedelta(hours=sla)).isoformat(timespec='seconds')
             c.execute('UPDATE complaints SET priority_score=?,sla_hours=?,sla_due_at=? WHERE id=?',(ps,sla,due,r['id']))
+    else:
+        c.execute("UPDATE complaints SET resolution_remark=COALESCE(resolution_remark,'Collection completed'), citizen_rating=COALESCE(citizen_rating,4), citizen_decision=COALESCE(citizen_decision,'confirmed'), closed_at=COALESCE(closed_at,'2026-09-04 15:00') WHERE id='CC1027' AND status='Resolved' AND citizen_decision IS NULL")
+
+    if c.execute('SELECT COUNT(*) FROM audit_logs').fetchone()[0] == 0:
+        for r in c.execute('SELECT id,department,priority,priority_score,status,created_at,updated_at FROM complaints ORDER BY created_at ASC').fetchall():
+            c.execute('INSERT INTO audit_logs(complaint_id,action,actor,details,created_at) VALUES(?,?,?,?,?)',
+                      (r['id'],'Complaint Submitted','Citizen',f"Assigned to {r['department']}. Priority {r['priority']} ({r['priority_score'] or 50}/100).",r['created_at']))
+            if r['status'] != 'Pending':
+                c.execute('INSERT INTO audit_logs(complaint_id,action,actor,details,created_at) VALUES(?,?,?,?,?)',
+                          (r['id'],f"Status Changed → {r['status']}",'Government Officer',f"Case currently {r['status']}.",r['updated_at'] or r['created_at']))
+    if c.execute('SELECT COUNT(*) FROM notifications').fetchone()[0] == 0:
+        for r in c.execute('SELECT id,title,department,status,priority,created_at FROM complaints ORDER BY created_at DESC').fetchall():
+            c.execute('INSERT INTO notifications(complaint_id,audience,title,message,created_at) VALUES(?,?,?,?,?)',
+                      (r['id'],'citizen',f"{r['id']} · {r['status']}",f"{r['title']} assigned to {r['department']} ({r['priority']} priority).",r['created_at']))
     c.commit(); c.close()
 
 
 def analyze(text, selected=None):
     t=text.lower(); category=selected if selected and 'AI' not in selected else None
-    rules=[('Infrastructure',r'pothole|road|street|footpath|bridge|traffic|drainage'),('Water Supply',r'water|leak|pipe|supply'),('Electricity',r'light|electric|power|streetlight|transformer'),('Sanitation',r'garbage|waste|trash|drain|clean'),('Public Safety',r'crime|unsafe|accident|fire|danger|harassment')]
+    rules=[
+        ('Infrastructure',r'pothole|road|street|footpath|bridge|traffic|drainage|खड्डा|रस्ता|रस्त्यावर|पादचारी|गटार|गड्ढा|सड़क|फुटपाथ|पुल|नाला|नाली'),
+        ('Water Supply',r'water|leak|pipe|supply|पाणी|पाणीपुरवठा|गळती|नळ|पानी|जल|पाइप|रिसाव|सप्लाई'),
+        ('Electricity',r'light|electric|power|streetlight|transformer|वीज|दिवा|पथदिवे|अंधार|बिजली|लाइट|खंभा|अंधेरा'),
+        ('Sanitation',r'garbage|waste|trash|drain|clean|कचरा|अस्वच्छ|घाण|सफाई|गंदगी|कूड़ा'),
+        ('Public Safety',r'crime|unsafe|accident|fire|danger|harassment|धोकादायक|अपघात|आग|असुरक्षित|चोरी|खतरनाक|दुर्घटना')
+    ]
     aliases={'Roads & Infrastructure':'Infrastructure','Roads':'Infrastructure','Water':'Water Supply'}
     category=aliases.get(category,category) if category else category
     if not category: category=next((x for x,p in rules if re.search(p,t)), 'Other')
     priority='Low'
-    if re.search(r'emergency|urgent|danger|accident|fire|critical|no water',t): priority='Critical'
-    elif re.search(r'broken|damage|leak|garbage|not working|blocked',t): priority='Medium'
+    if re.search(r'emergency|urgent|danger|accident|fire|critical|no water|तात्काळ|लवकरात लवकर|धोकादायक|अपघात|आग|पाणी नाही|तुरंत|आपातकालीन|खतरनाक|दुर्घटना|पानी नहीं|बंद है|बंद आहे',t): priority='Critical'
+    elif re.search(r'broken|damage|leak|garbage|not working|blocked|खड्डा|खराब|तुटलेला|कचरा|बंद|गळती|गड्ढा|टूटा|रिसाव',t): priority='Medium'
     dept={'Infrastructure':'Public Works','Water Supply':'Water Department','Electricity':'Electricity','Sanitation':'Sanitation','Public Safety':'Public Safety'}.get(category,'Municipal Corporation')
     confidence=min(98,84+min(13,len(text)//35))
     return category,priority,dept,confidence
 
 
-def detect(text): return 'Hindi / Marathi' if re.search(r'[\u0900-\u097F]',text) else 'English'
+def detect(text):
+    if not re.search(r'[\u0900-\u097F]', text or ''):
+        return 'English'
+    t = text or ''
+    marathi_markers = ['आहे', 'नाही', 'मध्ये', 'जवळ', 'खड्डा', 'रस्ता', 'रस्त्यावर', 'पाणी', 'पाणीपुरवठा', 'वीज', 'कृपया', 'दुरुस्ती', 'आमच्या', 'आपल्या', 'भागात', 'सकाळपासून', 'झाला', 'पडला', 'करावी', 'धोकादायक', 'तात्काळ', 'लवकरात', 'ळ']
+    hindi_markers = ['है', 'हैं', 'नहीं', 'में', 'के पास', 'पास', 'गड्ढा', 'सड़क', 'पानी', 'बिजली', 'कृपया', 'मरम्मत', 'हमारे', 'क्षेत्र', 'सुबह से', 'हो गया', 'खतरनाक', 'तुरंत', 'बंद है', 'चाहिए']
+    mr_score = sum(1 for w in marathi_markers if w in t)
+    hi_score = sum(1 for w in hindi_markers if w in t)
+    if mr_score > hi_score:
+        return 'Marathi'
+    if hi_score > mr_score:
+        return 'Hindi'
+    return 'Hindi / Marathi'
+
+
+def translate_to_english(text: str, lang: str, category: str = '', priority: str = ''):
+    """Produce a concise English authority translation/brief for non-English Devanagari complaints."""
+    if not text or lang == 'English' or not re.search(r'[\u0900-\u097F]', text):
+        return None
+    glossary = [
+        (r'मुख्य बाजार(?:ाजवळ| के पास)?', 'near main market'),
+        (r'रस्त्यावर|सड़क पर', 'on the road'),
+        (r'रस्ता|सड़क', 'road'),
+        (r'मोठा खड्डा|बड़ा गड्ढा', 'large pothole'),
+        (r'खड्डा|गड्ढा', 'pothole'),
+        (r'खराब झाला आहे|खराब है', 'is badly damaged'),
+        (r'धोकादायक|खतरनाक', 'dangerous'),
+        (r'पादचारी|पैदल चलने वालों', 'pedestrians'),
+        (r'दुचाकीस्वारांसाठी|दोपहिया', 'two-wheelers'),
+        (r'दुरुस्ती करावी|मरम्मत', 'requires repair'),
+        (r'लवकरात लवकर|तात्काळ|तुरंत', 'urgently'),
+        (r'पाणीपुरवठा बंद|पानी की सप्लाई बंद', 'water supply interrupted'),
+        (r'पाणी नाही|पानी नहीं', 'no water supply'),
+        (r'पाणी गळती|पानी का रिसाव', 'water leakage'),
+        (r'पाणी|पानी', 'water'),
+        (r'सकाळपासून|सुबह से', 'since morning'),
+        (r'कचरा|कूड़ा', 'garbage'),
+        (r'गटार|नाला|नाली', 'drainage/sewer'),
+        (r'पथदिवे|स्ट्रीट लाइट', 'street lights'),
+        (r'वीज|बिजली', 'electricity'),
+        (r'बंद आहे|बंद है|काम करत नाही|काम नहीं कर रही', 'not working'),
+        (r'अपघात|दुर्घटना', 'accident risk'),
+        (r'आग', 'fire hazard'),
+        (r'आमच्या भागात|आपल्या भागात|हमारे क्षेत्र में', 'in our area'),
+    ]
+    matched_phrases = []
+    for pat, eng in glossary:
+        if re.search(pat, text):
+            if eng not in matched_phrases:
+                matched_phrases.append(eng)
+    if matched_phrases:
+        summary = '; '.join(matched_phrases[:6]).capitalize() + '.'
+        return f"[{lang} → EN] {summary} (Classified: {category}, Priority: {priority})"
+    return f"[{lang} → EN] Citizen reported a {priority.lower()}-priority {category.lower()} issue requiring departmental attention."
 
 def row(r): return dict(r)
 
@@ -243,13 +398,13 @@ def get(cid):
     return row(r)
 
 def backfill_duplicate_groups():
-    c=db(); rows=[row(x) for x in c.execute("SELECT id,title,description,location,status,category,duplicate_group_id FROM complaints WHERE status NOT IN ('Closed','Rejected') ORDER BY created_at ASC").fetchall()]; c.close()
+    c=db(); rows=[row(x) for x in c.execute("SELECT id,title,description,location,latitude,longitude,status,category,duplicate_group_id FROM complaints WHERE status NOT IN ('Closed','Rejected') ORDER BY created_at ASC").fetchall()]; c.close()
     for i,a in enumerate(rows):
         if a.get('duplicate_group_id'): continue
         best=None
         for b in rows[i+1:]:
             score=duplicate_score(a['title'],a['description'],a['location'],a['category'],b['title'],b['description'],b['location'],b['category'],a.get('latitude'),a.get('longitude'),b.get('latitude'),b.get('longitude'))
-            if score>=45 and (best is None or score>best['score']): best={'id':b['id'],'score':score}
+            if score>=72 and (best is None or score>best['score']): best={'id':b['id'],'score':score}
         if best: create_or_join_duplicate_group(best['id'],{'id':a['id'],'score':best['score']})
 
 @app.on_event('startup')
@@ -288,14 +443,17 @@ def create(x:ComplaintIn):
     sla=sla_for(priority)
     now=datetime.now().isoformat(timespec='seconds')
     due=(datetime.fromisoformat(now)+timedelta(hours=sla)).isoformat(timespec='seconds')
+    translated=translate_to_english(full,lang,category,priority)
     dup=duplicate_match(x.title,x.description,x.location,category,x.latitude,x.longitude)
     cid='CC'+datetime.now().strftime('%y%m%d%H%M%S')+uuid.uuid4().hex[:3].upper()
     c=db(); c.execute('''INSERT INTO complaints
-      (id,title,description,location,latitude,longitude,category,priority,department,confidence,status,language,evidence_name,created_at,updated_at,remark,priority_score,sla_hours,sla_due_at,duplicate_of,duplicate_score,ml_category,ml_confidence,ml_model)
-      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)''',
+      (id,title,description,location,latitude,longitude,category,priority,department,confidence,status,language,evidence_name,created_at,updated_at,remark,priority_score,sla_hours,sla_due_at,duplicate_of,duplicate_score,ml_category,ml_confidence,ml_model,translated_text)
+      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)''',
       (cid,x.title,x.description,x.location,x.latitude,x.longitude,category,priority,dept,conf,'Pending',lang,x.evidence_name,now,now,'',pscore,sla,due,dup['id'] if dup else None,dup['score'] if dup else 0,
-       ml_result['category'] if ml_result else None,ml_result['confidence'] if ml_result else None,ml_result['model'] if ml_result else None)); c.commit(); r=c.execute('SELECT * FROM complaints WHERE id=?',(cid,)).fetchone(); c.close()
+       ml_result['category'] if ml_result else None,ml_result['confidence'] if ml_result else None,ml_result['model'] if ml_result else None,translated)); c.commit(); r=c.execute('SELECT * FROM complaints WHERE id=?',(cid,)).fetchone(); c.close()
     audit(cid,'Complaint Submitted','Citizen',f'Assigned to {dept}. Priority {priority} ({pscore}/100).')
+    if translated:
+        audit(cid,'AI Translation Completed','CivicConnect AI',translated)
     if ml_result and not manual_category:
         audit(cid,'ML Classification','CivicConnect ML Engine',f"Multilingual Word + Character TF-IDF + Logistic Regression predicted {ml_result['category']} with {ml_result['confidence']}% confidence.")
     if dup:
@@ -303,6 +461,27 @@ def create(x:ComplaintIn):
         audit(cid,'Duplicate Group Created/Joined','AI Engine',f'Linked to primary case {grp["primary_id"]}. Similarity {dup["score"]}%. Affected citizen reports: {grp["affected_citizens_count"]}.')
         r=get(cid)
     return r
+
+@app.post('/api/complaints/{cid}/evidence')
+async def upload_complaint_evidence(cid:str, evidence_file: UploadFile = File(...)):
+    get(cid)
+    original = evidence_file.filename or ''
+    ext = os.path.splitext(original)[1].lower()
+    if ext not in ALLOWED_EVIDENCE:
+        raise HTTPException(400,'Unsupported evidence image. Use JPG, PNG, WEBP or GIF.')
+    data = await evidence_file.read()
+    inspect_media_file(ext, data, is_video_allowed=False)
+    safe = f'{cid}_{datetime.now().strftime("%Y%m%d_%H%M%S")}_{uuid.uuid4().hex[:8]}{ext}'
+    path = os.path.join(COMPLAINT_DIR, safe)
+    with open(path, 'wb') as f:
+        f.write(data)
+    url = f'/uploads/complaint_evidence/{safe}'
+    now = datetime.now().isoformat(timespec='seconds')
+    c = db()
+    c.execute('UPDATE complaints SET evidence_name=?, evidence_url=?, updated_at=? WHERE id=?', (original, url, now, cid))
+    c.commit(); c.close()
+    audit(cid, 'Citizen Evidence Uploaded', 'Citizen', f'Uploaded complaint evidence photo ({original}).')
+    return get(cid)
 
 @app.patch('/api/complaints/{cid}/status')
 def status(cid:str,x:StatusIn):
@@ -324,11 +503,10 @@ async def resolution(cid:str, resolution_file: UploadFile = File(...), resolutio
     ext = os.path.splitext(original)[1].lower()
     if ext not in ALLOWED_RESOLUTION: raise HTTPException(400,'Unsupported evidence type. Use JPG, PNG, WEBP, MP4 or MOV.')
     data = await resolution_file.read()
-    if len(data) > MAX_UPLOAD: raise HTTPException(400,'File is larger than 15 MB.')
+    confidence, _, _ = inspect_media_file(ext, data, resolution_remark, is_video_allowed=True)
     safe = f'{cid}_{datetime.now().strftime("%Y%m%d_%H%M%S")}_{uuid.uuid4().hex[:8]}{ext}'
     path = os.path.join(RESOLUTION_DIR,safe)
     with open(path,'wb') as f: f.write(data)
-    confidence = 92 if ext in {'.jpg','.jpeg','.png','.webp'} else 86
     now=datetime.now().isoformat(timespec='seconds')
     c=db()
     if ext in {'.mp4','.mov'}:
@@ -402,7 +580,7 @@ def duplicate_feed():
     for i,a in enumerate(rows):
         for b in rows[i+1:]:
             score=duplicate_score(a['title'],a['description'],a['location'],a['category'],b['title'],b['description'],b['location'],b['category'],a.get('latitude'),a.get('longitude'),b.get('latitude'),b.get('longitude'))
-            if score>=75:
+            if score>=45:
                 key=tuple(sorted((a['id'],b['id'])))
                 if key in seen: continue
                 seen.add(key)
@@ -520,28 +698,63 @@ def _chat_response(message: str):
         if any(k in low for k in ["reopen","reject","not resolved","not fixed"]):
             return {"intent":"reopen","complaint_id":cid,
                     "response":f"You can reopen complaint {cid} from the Tracking page if the issue is not actually resolved. The citizen decision is recorded in the live system."}
+        group_note = f" Unified group: {complaint['duplicate_group_id']} ({complaint.get('affected_citizens_count') or 1} reports)." if complaint.get("duplicate_group_id") else ""
         return {"intent":"status","complaint_id":cid,
-                "response":f"Live status for {cid}: {complaint.get('status','Unknown')}. Department: {complaint.get('department','Not assigned')}. Category: {complaint.get('category','Other')}. Priority: {complaint.get('priority','Low')}. Location: {complaint.get('location','Not provided')}."}
+                "response":f"Live status for {cid}: {complaint.get('status','Unknown')}. Department: {complaint.get('department','Not assigned')}. Category: {complaint.get('category','Other')}. Priority: {complaint.get('priority','Low')} ({complaint.get('priority_score') or 0}/100). Location: {complaint.get('location','Not provided')}.{group_note}"}
 
-    if any(k in low for k in ["street light","streetlight","street lights","electricity","power cut"]):
-        return {"intent":"department","response":"Street-light and electricity-related complaints are routed to the Electricity department."}
-    if any(k in low for k in ["pothole","road","garbage","waste","water leak","water supply","drain","sewer","fire","accident"]):
-        category = "Infrastructure / Public Works"
-        dept = "Public Works"
-        if any(k in low for k in ["garbage","waste"]): category,dept="Sanitation","Sanitation"
-        elif any(k in low for k in ["water","leak"]): category,dept="Water Supply","Water Department"
-        elif any(k in low for k in ["fire","accident"]): category,dept="Public Safety","Public Safety"
-        return {"intent":"issue_guidance","response":f"This sounds like a {category} issue. Recommended department: {dept}. You can submit it through Report Issue; CivicConnect will run AI classification and priority detection before routing it."}
-    if any(k in low for k in ["analytics","how many","complaints today","total complaints","statistics"]):
+    if any(k in low for k in ["pending","open complaints","critical cases","escalated","sla","recent complaints","list complaints"]):
+        c=db()
+        if "escalat" in low:
+            rows=c.execute("SELECT id,title,department,status FROM complaints WHERE escalated=1 ORDER BY updated_at DESC LIMIT 5").fetchall()
+            c.close()
+            if not rows:
+                return {"intent":"sla","response":"There are currently no escalated complaints in the live database."}
+            items="; ".join(f"{r['id']} ({r['title']} — {r['department']})" for r in rows)
+            return {"intent":"sla","response":f"Escalated complaints ({len(rows)}): {items}."}
+        if "critical" in low:
+            rows=c.execute("SELECT id,title,status,department FROM complaints WHERE priority='Critical' ORDER BY created_at DESC LIMIT 5").fetchall()
+            c.close()
+            items="; ".join(f"{r['id']}: {r['title']} [{r['status']}]" for r in rows)
+            return {"intent":"critical","response":f"Critical-priority cases: {items or 'None found.'}"}
+        if "pending" in low:
+            rows=c.execute("SELECT id,title,department FROM complaints WHERE status='Pending' ORDER BY created_at DESC LIMIT 5").fetchall()
+            c.close()
+            items="; ".join(f"{r['id']}: {r['title']} ({r['department']})" for r in rows)
+            return {"intent":"pending","response":f"Pending complaints: {items or 'No pending complaints right now.'}"}
+        rows=c.execute("SELECT id,title,status,priority FROM complaints ORDER BY created_at DESC LIMIT 5").fetchall()
+        c.close()
+        items="; ".join(f"{r['id']}: {r['title']} [{r['status']}, {r['priority']}]" for r in rows)
+        return {"intent":"recent","response":f"Latest complaints: {items or 'No complaints found.'}"}
+
+    if any(k in low for k in ["duplicate","group","merged"]):
+        groups=duplicate_groups()
+        if not groups:
+            return {"intent":"duplicates","response":"No unified duplicate groups exist yet. When two citizens report a similar issue at the same location, CivicConnect automatically links them."}
+        summary="; ".join(f"{g['group_id']} ({g['primary_complaint_id']}, {g['affected_citizens_count']} reports, {g['status']})" for g in groups[:4])
+        return {"intent":"duplicates","response":f"Active unified issue groups ({len(groups)}): {summary}."}
+
+    if any(k in low for k in ["analytics","how many","complaints today","total complaints","statistics","summary","stats"]):
         c=db()
         total=c.execute("SELECT COUNT(*) FROM complaints").fetchone()[0]
         resolved=c.execute("SELECT COUNT(*) FROM complaints WHERE status IN ('Resolved','Closed')").fetchone()[0]
         critical=c.execute("SELECT COUNT(*) FROM complaints WHERE priority='Critical'").fetchone()[0]
+        pending=c.execute("SELECT COUNT(*) FROM complaints WHERE status='Pending'").fetchone()[0]
         c.close()
-        return {"intent":"analytics","response":f"Live CivicConnect data: {total} total complaints, {resolved} resolved/closed, and {critical} critical-priority cases."}
-    if any(k in low for k in ["hello","hi","hey","namaste","नमस्ते","हाय"]):
-        return {"intent":"greeting","response":"Hello! I can work with live CivicConnect data. Ask me to track a complaint, check resolution proof, find a department, or describe your civic issue."}
-    return {"intent":"general","response":"I’m connected to CivicConnect’s live complaint system. Tell me what you need—for example, give a complaint ID like CC1028, ask which department handles an issue, or describe the civic problem you want to report."}
+        return {"intent":"analytics","response":f"Live CivicConnect data: {total} total complaints, {pending} pending, {resolved} resolved/closed, and {critical} critical-priority cases."}
+
+    if any(k in low for k in ["hello","hi","hey","namaste","नमस्ते","हाय","नमस्कार"]):
+        return {"intent":"greeting","response":"Hello! I’m connected to CivicConnect’s live complaint database and ML classifier. Ask me about a complaint ID (like CC1028), pending/critical cases, duplicate groups, analytics, or describe a civic issue in English, Hindi, or Marathi."}
+
+    if len(q.split()) >= 3 or re.search(r'[\u0900-\u097F]', q) or any(k in low for k in ["street light","streetlight","pothole","road","garbage","waste","water","leak","drain","sewer","fire","accident","electricity","power","dark","unsafe"]):
+        ml_res = ml_predict(q)
+        rule_cat, priority, dept, _ = analyze(q)
+        cat = ml_res['category'] if ml_res and ml_res.get('confidence', 0) >= 40 else rule_cat
+        _, priority, dept, _ = analyze(q, cat)
+        lang = detect(q)
+        conf_txt = f" ({ml_res['confidence']}% ML confidence)" if ml_res else ""
+        return {"intent":"issue_guidance","response":f"Detected language: {lang}. This looks like a {cat} issue{conf_txt} with {priority} priority, routed to {dept}. You can submit it on the Report Issue page."}
+
+    return {"intent":"general","response":"I’m connected to CivicConnect’s live complaint system. Ask me to track a complaint (e.g. CC1028), show critical or pending cases, check duplicate groups, view live analytics, or describe a civic issue to get AI routing."}
 
 
 @app.post('/api/chat')

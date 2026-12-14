@@ -494,6 +494,11 @@
 
         </a><a href="advanced.html" title="AI Governance Intelligence"><span class="cc-nav-icon">✦</span><span>Civic Intelligence</span></a>
 
+        <a href="admin.html">
+            <i class="fa-solid fa-shield-halved"></i>
+            <span>Administration</span>
+        </a>
+
     </nav>
 
 </header>
@@ -502,6 +507,16 @@
 
 <main class="page-container">
 
+    <section class="panel" style="margin-bottom:18px;padding:16px 20px;display:flex;gap:12px;flex-wrap:wrap;align-items:center;justify-content:space-between">
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;flex:1">
+            <strong style="font-size:13px;color:#10233f"><i class="fa-solid fa-magnifying-glass" style="color:#1769e0"></i> Track Any Complaint:</strong>
+            <select id="trackSelect" style="min-width:240px;flex:1;max-width:420px;padding:9px 12px;font:inherit;font-size:12px"></select>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center">
+            <input id="trackLookupInput" placeholder="Enter ID (e.g. CC1028)" style="padding:9px 12px;font:inherit;font-size:12px;width:190px">
+            <button id="trackLookupBtn" class="btn btn-primary" type="button" style="padding:9px 14px;font-size:12px">Track</button>
+        </div>
+    </section>
 
     <!-- TRACKING HEADER -->
 
@@ -512,14 +527,14 @@
             <div class="tracking-id"
                  id="trackingId">
 
-                Complaint #CC1028
+                Loading complaint…
 
             </div>
 
             <h1 class="tracking-title"
                 id="trackingTitle">
 
-                Road damage near main junction
+                Loading…
 
             </h1>
 
@@ -528,23 +543,26 @@
 
                 <i class="fa-solid fa-location-dot"></i>
 
-                Central Market Road
+                —
 
             </div>
+
+            <p id="trackingDescription" style="margin-top:10px;color:#d6e3f3;font-size:12px;line-height:1.6;max-width:720px"></p>
+            <div id="trackingTranslation" style="display:none;margin-top:8px;padding:8px 12px;border-radius:10px;background:rgba(255,255,255,.10);color:#dbeafe;font-size:11px;line-height:1.5"></div>
 
         </div>
 
 
         <div class="tracking-status">
 
-            <div class="status-circle">
+            <div class="status-circle" id="trackingStatusCircle">
 
-                <i class="fa-solid fa-spinner"></i>
+                <i class="fa-solid fa-spinner" id="trackingStatusIcon"></i>
 
             </div>
 
-            <span>
-                Currently In Progress
+            <span id="trackingStatusText">
+                Loading status…
             </span>
 
         </div>
@@ -832,7 +850,31 @@
                         </span>
 
                         <strong id="detailConfidence">
-                            94%
+                            —
+                        </strong>
+
+                    </div>
+
+                    <div class="info-box">
+
+                        <span>
+                            PRIORITY SCORE &amp; SLA
+                        </span>
+
+                        <strong id="detailSla">
+                            —
+                        </strong>
+
+                    </div>
+
+                    <div class="info-box">
+
+                        <span>
+                            LANGUAGE
+                        </span>
+
+                        <strong id="detailLanguage">
+                            —
                         </strong>
 
                     </div>
@@ -841,91 +883,26 @@
 
             </div>
 
-
-
-            <!-- MAP PLACEHOLDER -->
-
-            <div class="panel">
-
+            <div class="panel" id="citizenEvidencePanel" style="display:none;margin-top:16px">
                 <div class="panel-header">
-
                     <div>
-
-                        <span class="panel-eyebrow">
-                            LOCATION
-                        </span>
-
-                        <h2>
-                            Complaint Location
-                        </h2>
-
+                        <span class="panel-eyebrow">CITIZEN UPLOAD</span>
+                        <h2>Submitted Evidence</h2>
                     </div>
-
                 </div>
-
-                <div style="
-                    height:160px;
-                    border-radius:10px;
-                    background:
-                    linear-gradient(
-                        135deg,
-                        #e9eef5,
-                        #dfe7f1
-                    );
-                    display:flex;
-                    align-items:center;
-                    justify-content:center;
-                    color:#6e7e94;
-                    position:relative;
-                    overflow:hidden;
-                ">
-
-                    <div style="
-                        position:absolute;
-                        width:200px;
-                        height:1px;
-                        background:#c5cfdb;
-                        transform:rotate(25deg);
-                    "></div>
-
-                    <div style="
-                        position:absolute;
-                        width:200px;
-                        height:1px;
-                        background:#c5cfdb;
-                        transform:rotate(-35deg);
-                    "></div>
-
-                    <div style="
-                        position:absolute;
-                        width:30px;
-                        height:30px;
-                        border-radius:50%;
-                        background:#d7434b;
-                        color:white;
-                        display:flex;
-                        align-items:center;
-                        justify-content:center;
-                        box-shadow:0 5px 15px rgba(215,67,75,.3);
-                    ">
-
-                        <i class="fa-solid fa-location-dot"></i>
-
-                    </div>
-
-                </div>
-
+                <div id="citizenEvidenceBody"></div>
             </div>
 
         </div>
 
     </section>
 
+    <section class="panel resolution-proof-panel" id="resolutionProof"><div class="proof-empty"><i class="fa-solid fa-camera"></i><div><strong>Resolution proof</strong><p>Loading government evidence...</p></div></div></section>
+
 </main>
 
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<section class="panel resolution-proof-panel" id="resolutionProof"><div class="proof-empty"><i class="fa-solid fa-camera"></i><div><strong>Resolution proof</strong><p>Loading government evidence...</p></div></div></section>
 <script src="../js/api.js"></script>
 <script src="../js/tracking.js"></script>
 
