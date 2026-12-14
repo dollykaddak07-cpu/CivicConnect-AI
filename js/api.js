@@ -31,7 +31,7 @@ async function initNotifications(buttonEl){
   if(!panel){
     panel = document.createElement('div');
     panel.id = 'ccNotifPopover';
-    panel.style.cssText = 'position:fixed;top:76px;right:24px;width:360px;max-width:calc(100vw - 24px);max-height:420px;overflow:auto;background:#fff;border:1px solid #dbe5f1;border-radius:16px;box-shadow:0 22px 55px rgba(7,27,52,.22);z-index:2147483002;display:none;padding:12px;font-family:Inter,system-ui,sans-serif;color:#10233f';
+    panel.style.cssText = 'position:fixed;top:68px;right:12px;width:min(360px,calc(100vw - 24px));max-height:70vh;overflow:auto;background:#fff;border:1px solid #dbe5f1;border-radius:16px;box-shadow:0 22px 55px rgba(7,27,52,.22);z-index:2147483002;display:none;padding:12px;font-family:Inter,system-ui,sans-serif;color:#10233f';
     document.body.appendChild(panel);
   }
 
